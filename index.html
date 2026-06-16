@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flappy Bird Clone</title>
+    <style>
+        body {
+            margin: 0;
+            background: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            border: 4px solid #fff;
+            background: #70c5ce;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// Configurações do Jogo
+const GRAVITY = 0.25;
+const FLAP = -5.5;
+const SPAWN_RATE = 90; // A cada quantos frames nasce um cano
+const PIPE_SPEED = 2;
+const PIPE_GAP = 120; // Espaço entre o cano de cima e o de baixo
+
+// Estado do Pássaro
+let bird = {
+    x: 50,
+    y: 150,
+    vy: 0,
+    radius: 12
+};
+
+// Estado do Jogo
+let pipes = [];
+let score = 0;
+let frameCount = 0;
+let gameOver = false;
+
+// Controles (Espaço ou Clique/Toque na tela)
+function bounce() {
+    if (gameOver) {
+        resetGame();
+    } else {
+        bird.vy = FLAP;
+    }
+}
+
+document.addEventListener("keydown", (e) => {
+    if (e.code === "Space") bounce();
+});
+canvas.addEventListener("click", bounce);
+
+function resetGame() {
+    bird.y = 150;
+    bird.vy = 0;
+    pipes = [];
+    score = 0;
+    frameCount = 0;
+    gameOver = false;
+    loop();
+}
+
+function spawnPipe() {
+    // Define uma altura aleatória para o cano superior
+    let minHeight = 50;
+    let maxHeight = canvas.height - PIPE_GAP - 50;
+    let topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+
+    pipes.push({
+        x: canvas.width,
+        top: topHeight,
+        bottom: canvas.height - (topHeight + PIPE_GAP),
+        passed: false
+    });
+}
+
+function update() {
+    if (gameOver) return;
+
+    frameCount++;
+
+    // Física do pássaro
+    bird.vy += GRAVITY;
+    bird.y += bird.vy;
+
+    // Colisão com o teto ou chão
+    if (bird.y + bird.radius >= canvas.height || bird.y - bird.radius <= 0) {
+        gameOver = true;
+    }
+
+    // Gerenciar Canos
+    if (frameCount % SPAWN_RATE === 0) {
+        spawnPipe();
+    }
+
+    for (let i = pipes.length - 1; i >= 0; i--) {
+        let p = pipes[i];
+        p.x -= PIPE_SPEED;
+
+        // Colisão com os canos
+        // Cano Superior
+        if (bird.x + bird.radius > p.x && bird.x - bird.radius < p.x + 50) {
+            if (bird.y - bird.radius < p.top || bird.y + bird.radius > canvas.height - p.bottom) {
+                gameOver = true;
+            }
+        }
+
+        // Marcar ponto
+        if (!p.passed && p.x + 50 < bird.x) {
+            score++;
+            p.passed = true;
+        }
+
+        // Remover canos que saíram da tela
+        if (p.x + 50 < 0) {
+            pipes.splice(i, 1);
+        }
+    }
+}
+
+function draw() {
+    // Limpar tela
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Desenhar Fundo (Céu azul já está no CSS, aqui desenhamos nuvens simples se quiser, mas vamos focar no essencial)
+    
+    // Desenhar Canos
+    ctx.fillStyle = "#73bf2e";
+    pipes.forEach(p => {
+        // Cano de cima
+        ctx.fillRect(p.x, 0, 50, p.top);
+        ctx.strokeStyle = "#538221";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(p.x, 0, 50, p.top);
+
+        // Cano de baixo
+        ctx.fillRect(p.x, canvas.height - p.bottom, 50, p.bottom);
+        ctx.strokeRect(p.x, canvas.height - p.bottom, 50, p.bottom);
+    });
+
+    // Desenhar Pássaro
+    ctx.beginPath();
+    ctx.arc(bird.x, bird.y, bird.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#f8e71c";
+    ctx.fill();
+    ctx.strokeStyle = "#b89c00";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.closePath();
+
+    // Desenhar Bico
+    ctx.beginPath();
+    ctx.fillStyle = "#ff5722";
+    ctx.moveTo(bird.x + bird.radius - 2, bird.y - 4);
+    ctx.lineTo(bird.x + bird.radius + 8, bird.y);
+    ctx.lineTo(bird.x + bird.radius - 2, bird.y + 4);
+    ctx.fill();
+
+    // Desenhar Pontuação
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 35px Arial";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = 4;
+    ctx.fillText(score, canvas.width / 2, 60);
+    ctx.shadowBlur = 0; // Resetar sombra
+
+    // Tela de Game Over
+    if (gameOver) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 30px Arial";
+        ctx.fillText("FIM DE JOGO", canvas.width / 2, canvas.height / 2 - 20);
+        
+        ctx.font = "20px Arial";
+        ctx.fillText("Clique ou Espaço para reiniciar", canvas.width / 2, canvas.height / 2 + 20);
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    if (!gameOver) {
+        requestAnimationFrame(loop);
+    }
+}
+
+// Iniciar o jogo pela primeira vez
+loop();
+</script>
+
+</body>
+</html>
